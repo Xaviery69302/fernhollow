@@ -27,6 +27,8 @@
   const contactList = contact.querySelector('.contact-list');
   const valleyLights = document.querySelector('.valley-lights');
   const valleyPoints = [...valleyLights.children];
+  const bridge = document.querySelector('.chapter-bridge');
+  const bridgePainter = bridge.getContext('2d');
   const rimPoints = [[.66, .27], [.71, .34], [.76, .39], [.71, .49], [.75, .55]];
   const contactLights = contact.querySelector('.contact-lights');
   const introStars = intro.querySelector('.intro-stars');
@@ -496,8 +498,92 @@
         ? smoothstep(0, glass.height * rimY * .66, y - glass.top)
         : smoothstep(.04, 1, progress);
       const x = sourceX + (targetX - sourceX) * approach;
+      const trailAngle = Math.atan2(targetY - sourceY, (targetX - sourceX) * (stacked && approach === 0 ? 0 : 1));
       point.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      point.style.setProperty('--trail-angle', `${trailAngle}rad`);
+      point.style.setProperty('--trail-length', `${15 + index * 3}px`);
     });
+  }
+
+  function chapterBridge(first, second, sectionTop, height, stacked, name) {
+    const enter = height * .90;
+    const arrive = height * .15;
+    const traveled = enter - sectionTop;
+    const progress = clamp(traveled / (enter - arrive), 0, 1);
+    if (progress === 0 || progress === 1) return null;
+    return {
+      name,
+      progress,
+      sourceX: first.left + first.width * .5,
+      sourceY: first.top + first.height * .5 + traveled,
+      targetX: second.left + second.width * .5,
+      targetY: second.top + second.height * .5 - (sectionTop - arrive),
+      seamY: sectionTop - height * .042,
+      gutterX: stacked ? innerWidth - 15 : null
+    };
+  }
+
+  function trailPoint(scene, phase, lane) {
+    const pace = clamp(phase, 0, 1);
+    const out = smoothstep(0, .45, pace);
+    const incoming = smoothstep(.55, 1, pace);
+    const bend = Math.sin(pace * Math.PI) * lane;
+    const x = scene.gutterX === null
+      ? scene.sourceX + (scene.targetX - scene.sourceX) * smoothstep(.1, .94, pace)
+      : scene.sourceX + (scene.gutterX - scene.sourceX) * smoothstep(0, .32, pace)
+        + (scene.targetX - scene.gutterX) * smoothstep(.61, 1, pace);
+    const y = scene.sourceY + (scene.seamY - scene.sourceY) * out + (scene.targetY - scene.seamY) * incoming;
+    return [x - (scene.gutterX === null ? 0 : bend * .37), y + bend];
+  }
+
+  function paintBridge(scene, height) {
+    if (!bridgePainter || !scene) {
+      bridge.hidden = true;
+      delete bridge.dataset.transition;
+      return;
+    }
+    const width = innerWidth;
+    const scale = Math.min(devicePixelRatio || 1, 1.35);
+    const pixelWidth = Math.round(width * scale);
+    const pixelHeight = Math.round(height * scale);
+    if (bridge.width !== pixelWidth) bridge.width = pixelWidth;
+    if (bridge.height !== pixelHeight) bridge.height = pixelHeight;
+    bridge.hidden = false;
+    bridge.dataset.transition = scene.name;
+    const ctx = bridgePainter;
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    const alpha = smoothstep(0, .16, scene.progress) * (1 - smoothstep(.87, 1, scene.progress));
+    const towardContact = scene.name === 'experience-contact';
+    const lanes = towardContact ? [-30, -12, 0, 17, 32] : [-17, 0, 16];
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    lanes.forEach((lane, index) => {
+      const head = clamp(scene.progress * 1.13 - index * .033, 0, 1);
+      const tail = Math.max(0, head - (towardContact ? .16 : .28));
+      const point = trailPoint(scene, head, lane);
+      const hue = index % 2 ? '203, 174, 247' : '139, 232, 225';
+      for (let segment = 1; segment <= 10; segment++) {
+        const a = trailPoint(scene, tail + (head - tail) * (segment - 1) / 10, lane);
+        const b = trailPoint(scene, tail + (head - tail) * segment / 10, lane);
+        ctx.beginPath();
+        ctx.moveTo(...a);
+        ctx.lineTo(...b);
+        ctx.lineWidth = index === 1 ? 1.25 : .75;
+        ctx.strokeStyle = `rgba(${hue},${alpha * (segment / 10) ** 1.7 * .55})`;
+        ctx.stroke();
+      }
+      const radius = index === 1 ? 2.25 : 1.45;
+      ctx.shadowBlur = 11;
+      ctx.shadowColor = `rgb(${hue})`;
+      ctx.fillStyle = `rgba(${hue},${alpha * .96})`;
+      ctx.beginPath();
+      ctx.arc(...point, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    });
+    ctx.restore();
   }
 
   let chapter = 'home';
@@ -710,6 +796,7 @@
     }
     if (introTop >= height) {
       valleyLights.style.setProperty('--light-opacity', '0');
+      paintBridge(null);
       readingIndex = -1;
       return;
     }
@@ -806,6 +893,10 @@
     contactLights.style.setProperty('--light-arrival', String(gather));
     contactLights.style.setProperty('--light-opacity', String(contactGlow));
     contactStars.style.setProperty('--gathered', String(gather));
+    const passage = calm ? null
+      : chapterBridge(experienceBounds, contactLights.getBoundingClientRect(), contactTop, height, stacked, 'experience-contact')
+        ?? chapterBridge(introBounds, experienceBounds, experienceTop, height, stacked, 'intro-experience');
+    paintBridge(passage, height);
 
     const towardExperience = smoothstep(0, 1, 1 - experienceTop / height);
     const towardContact = smoothstep(0, 1, contactArrival);
