@@ -57,6 +57,10 @@
 }
 .sculpture[data-renderer='webgl'] .sculpture-fallback { display: none; }
 .intro-sculpture { grid-area: glass; width: min(100%, 33rem); aspect-ratio: 1.05; }
+.intro-sculpture .sculpture-fallback {
+  transform: translate(-50%, -50%) perspective(520px)
+    rotateX(var(--intro-pitch, 0rad)) rotateY(var(--intro-yaw, 0rad)) rotate(-24deg);
+}
 .experience-sculpture { grid-area: glass; width: min(100%, 24rem); aspect-ratio: 1.32; opacity: .83; }
 .experience-sculpture .sculpture-fallback {
   transform: translate(-50%, -50%) rotate(var(--experience-turn, 28deg));

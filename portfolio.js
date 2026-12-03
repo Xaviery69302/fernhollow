@@ -737,8 +737,17 @@
     }
     const lensAge = timestamp - lensTouchedAt;
     const lensLight = lensHover ? 1 : 1 - smoothstep(100, 470, lensAge);
+    const introDepth = height - introBounds.top;
+    const introHeight = Math.max(1, Math.min(height, introBounds.height));
+    const rotationStart = Math.min(introHeight * .52, height * .30);
+    const rotationEnd = Math.min(height * .85, rotationStart + Math.max(introHeight * .90, height * .42));
+    const rotation = calm ? 0 : smoothstep(rotationStart, rotationEnd, introDepth);
+    const yaw = rotation * 1.37;
+    const pitch = Math.sin(rotation * Math.PI) * .22;
     drawIntro(introVisible, -.24 * (1 - settle), calm ? 0 : settle * .22, reflection,
-      0, [lensHit.x, lensHit.y, 0, 0, lensLight, selectedTool, 0]);
+      0, [lensHit.x, lensHit.y, yaw, 0, lensLight, selectedTool, pitch]);
+    introArt.style.setProperty('--intro-yaw', `${yaw}rad`);
+    introArt.style.setProperty('--intro-pitch', `${pitch}rad`);
     placeGlint(introArt, lensHit, lensLight);
     if (introVisible && lensAge < 470) requestFrame();
 
