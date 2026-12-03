@@ -607,7 +607,7 @@
   border-radius: 50%;
   background: var(--star-color, var(--valley-cyan));
   box-shadow: 0 0 var(--star-halo, 6px) var(--star-color, var(--valley-cyan));
-  opacity: calc(var(--star-brightness, .42) + var(--field-surge, 0) * var(--star-response, .37));
+  opacity: calc(var(--star-brightness, var(--field-brightness, .42)) + var(--field-surge, 0) * var(--star-response, .37));
   transform: translate3d(0, calc(var(--field-drift, 0px) * var(--star-depth, .5)), 0);
 }
 .chapter-stars i:nth-child(3n) {
@@ -641,18 +641,26 @@
 }
 .career-contact { position: relative; isolation: isolate; overflow: clip; }
 .contact-edge-stars {
-  mask-image: radial-gradient(ellipse at 50% 52%, transparent 33%, #000 79%);
+  opacity: .69;
+  --field-brightness: .53;
+  mask-image: radial-gradient(ellipse at 50% 53%, transparent 35%, #000 76%);
 }
 .contact-layout { position: relative; isolation: isolate; }
 .contact-stars {
-  top: -100px;
+  top: -123px;
   left: 50%;
-  width: min(84vw, 530px);
-  height: 142px;
+  width: min(87vw, 630px);
+  height: 162px;
   transform-origin: center 75%;
-  transform: translateX(-50%) scale(calc(1.1 - .48 * var(--gathered, 1)));
-  opacity: .72;
-  mask-image: radial-gradient(ellipse, #000 43%, transparent 88%);
+  transform: translateX(-50%) scale(calc(1.16 - .39 * var(--gathered, 1)));
+  opacity: .93;
+  --field-brightness: .57;
+  mask-image: radial-gradient(ellipse, #000 56%, transparent 96%);
+}
+.contact-stars i:nth-child(4n + 1) {
+  --star-size: 3px;
+  --star-halo: 11px;
+  --star-brightness: .75;
 }
 .edge-stars i:nth-child(7n + 2) { --star-size: 2px; --star-halo: 7px; }
 @media (max-width: 860px) {

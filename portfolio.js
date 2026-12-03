@@ -79,8 +79,8 @@
     ...ellipseStars(112, 58, .63, 46, 39),
     ...ellipseStars(34, 71, .06, 43, 35)
   ]);
-  placeStars(contactStars, ellipseStars(84, 97, .02, 48, 42));
-  for (const [section, count, seed] of [[intro, 72, 118], [experience, 88, 136], [contact, 67, 174]]) {
+  placeStars(contactStars, ellipseStars(164, 97, .02, 48, 44));
+  for (const [section, count, seed] of [[intro, 72, 118], [experience, 88, 136], [contact, 122, 174]]) {
     placeStars(section.querySelector('.edge-stars'), starPositions(count, seed, (x, y) => [x * 100, 5 + y * 90]));
   }
 
