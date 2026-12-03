@@ -656,3 +656,17 @@
     mask-image: linear-gradient(90deg, #000, transparent 14% 83%, #000);
   }
 }
+
+.chapter-stars i, .contact-lights i {
+  translate: 0 0;
+  transition: translate .48s cubic-bezier(.16, 1, .3, 1);
+}
+.chapter-stars i[data-repelled], .contact-lights i[data-repelled] {
+  transition-duration: .12s;
+}
+.chapter-stars i[data-repelled] {
+  --field-surge: .34;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chapter-stars i, .contact-lights i { translate: none !important; transition: none; }
+}

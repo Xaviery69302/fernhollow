@@ -43,15 +43,19 @@
     return t * t * (3 - 2 * t);
   }
 
+  const starFields = new Map();
+
   function placeStars(field, positions) {
     const stars = positions.map(([x, y], index) => {
       const star = document.createElement('i');
       star.style.left = `${x}%`;
       star.style.top = `${y}%`;
-      star.style.setProperty('--star-depth', String(.35 + (index % 5) * .15));
-      return star;
+      const depth = .35 + (index % 5) * .15;
+      star.style.setProperty('--star-depth', String(depth));
+      return { star, x: x / 100, y: y / 100, depth, offsetX: 0, offsetY: 0 };
     });
-    field.replaceChildren(...stars);
+    field.replaceChildren(...stars.map(point => point.star));
+    starFields.set(field, stars);
   }
 
   function starPositions(count, seed, project) {
@@ -79,6 +83,92 @@
   for (const [section, count, seed] of [[intro, 72, 118], [experience, 88, 136], [contact, 67, 174]]) {
     placeStars(section.querySelector('.edge-stars'), starPositions(count, seed, (x, y) => [x * 100, 5 + y * 90]));
   }
+
+  starFields.set(contactLights, [...contactLights.children].map(star => {
+    const style = getComputedStyle(star);
+    return {
+      star,
+      x: parseFloat(style.getPropertyValue('--point-x')) / 100,
+      y: parseFloat(style.getPropertyValue('--point-y')) / 100,
+      depth: 0,
+      offsetX: parseFloat(style.getPropertyValue('--drift-x')),
+      offsetY: parseFloat(style.getPropertyValue('--drift-y'))
+    };
+  }));
+
+  let starPointer = null;
+  let starFramePending = false;
+  const movingStars = new Set();
+
+  function updateStarPointer() {
+    starFramePending = false;
+    const nudges = new Map();
+    if (starPointer && !reducedMotion.matches) {
+      const radius = 58;
+      const { x: mouseX, y: mouseY } = starPointer;
+      for (const [field, stars] of starFields) {
+        const bounds = field.getBoundingClientRect();
+        if (mouseX < bounds.left - radius || mouseX > bounds.right + radius ||
+            mouseY < bounds.top - radius || mouseY > bounds.bottom + radius) continue;
+
+        const width = field.clientWidth;
+        const height = field.clientHeight;
+        const centerX = bounds.left + bounds.width / 2;
+        const centerY = bounds.top + bounds.height / 2;
+        const cssTransform = getComputedStyle(field).transform;
+        const transform = new DOMMatrixReadOnly(cssTransform === 'none' ? undefined : cssTransform);
+        const inverse = transform.inverse();
+        const drift = parseFloat(field.style.getPropertyValue('--field-drift')) || 0;
+        const spreading = 1 - Number(field.style.getPropertyValue('--light-arrival') || '1');
+
+        stars.forEach((point, index) => {
+          const localX = (point.x - .5) * width + point.offsetX * spreading;
+          const localY = (point.y - .5) * height + point.depth * drift + point.offsetY * spreading;
+          const dx = centerX + transform.a * localX + transform.c * localY - mouseX;
+          const dy = centerY + transform.b * localX + transform.d * localY - mouseY;
+          const distance = Math.hypot(dx, dy);
+          if (distance >= radius) return;
+          const force = 23 * (1 - distance / radius) ** 1.55;
+          const direction = distance > .5 ? Math.atan2(dy, dx) : index * 2.4;
+          const x = Math.cos(direction) * force;
+          const y = Math.sin(direction) * force;
+          nudges.set(point.star, [inverse.a * x + inverse.c * y, inverse.b * x + inverse.d * y]);
+        });
+      }
+    }
+
+    for (const star of movingStars) {
+      if (nudges.has(star)) continue;
+      star.style.removeProperty('translate');
+      star.removeAttribute('data-repelled');
+      movingStars.delete(star);
+    }
+    for (const [star, [x, y]] of nudges) {
+      star.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
+      star.setAttribute('data-repelled', '');
+      movingStars.add(star);
+    }
+  }
+
+  function requestStarFrame() {
+    if (starFramePending) return;
+    starFramePending = true;
+    requestAnimationFrame(updateStarPointer);
+  }
+
+  function clearStarPointer() {
+    starPointer = null;
+    requestStarFrame();
+  }
+
+  career.addEventListener('pointermove', event => {
+    if (event.pointerType !== 'mouse' || reducedMotion.matches) return;
+    starPointer = { x: event.clientX, y: event.clientY };
+    requestStarFrame();
+  }, { passive: true });
+  career.addEventListener('pointerleave', clearStarPointer);
+  window.addEventListener('blur', clearStarPointer);
+  reducedMotion.addEventListener('change', clearStarPointer);
 
   const fragment = `
     precision highp float;
@@ -602,6 +692,7 @@
 
   function render(timestamp) {
     framePending = false;
+    if (starPointer) requestStarFrame();
     const height = innerHeight;
     const calm = reducedMotion.matches;
     const introTop = intro.getBoundingClientRect().top;
